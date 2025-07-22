@@ -1,0 +1,190 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <style>
+    @page {
+      size: A4;
+      margin-top: 100px;
+      margin-bottom: 80px;
+    }
+
+    body {
+      font-family: 'Inter', 'Segoe UI', 'Roboto', sans-serif;
+      font-size: 13px;
+      color: #1f2937;
+      line-height: 1.8;
+      background-color: #ffffff;
+      margin: 0;
+      padding: 0;
+    }
+
+    .content {
+      margin-top: 100px !important;
+      margin-left: 56px;
+      margin-right: 56px;
+    }
+
+    h1, h2, h3, h4 {
+      color: #111827;
+      font-weight: 800;
+      line-height: 1.3;
+      margin-top: 2.5rem;
+      margin-bottom: 1.25rem;
+    }
+
+    h1 {
+      font-size: 30px;
+      border-bottom: 4px solid #e14048;
+      padding-bottom: 0.5rem;
+    }
+
+    h2 {
+      font-size: 24px;
+      border-left: 4px solid #e14048;
+      padding-left: 0.75rem;
+    }
+
+    h3 {
+      font-size: 18px;
+      color: #374151;
+    }
+
+    h4 {
+      font-size: 16px;
+      color: #4b5563;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 1.5rem 0 2rem;
+      font-size: 12.5px;
+      box-shadow: 0 0 0 1px #e5e7eb;
+    }
+
+    th {
+      background-color: #f3f4f6;
+      padding: 10px 12px;
+      text-align: left;
+      font-weight: 600;
+      text-transform: uppercase;
+      font-size: 11px;
+      border-bottom: 1px solid #d1d5db;
+    }
+
+    td {
+      padding: 10px 12px;
+      border-bottom: 1px solid #e5e7eb;
+    }
+
+    tr:nth-child(even) {
+      background-color: #fafafa;
+    }
+
+    p {
+      margin-bottom: 1.25rem;
+      font-size: 13.5px;
+    }
+
+    ul {
+      list-style: none;
+      margin-left: 0;
+      padding-left: 1.25rem;
+      margin-bottom: 1.5rem;
+    }
+
+    ul li {
+      position: relative;
+      padding-left: 1rem;
+      margin-bottom: 0.75rem;
+    }
+
+    ul li::before {
+      content: '';
+      position: absolute;
+      top: 0.5rem;
+      left: 0;
+      width: 6px;
+      height: 6px;
+      background-color: #e14048;
+      border-radius: 50%;
+    }
+
+    strong, b {
+      color: #1f2937;
+      font-weight: 700;
+    }
+
+    blockquote {
+      margin: 2rem 0;
+      padding: 1rem 1.5rem;
+      background-color: #fef3c7;
+      border-left: 6px solid #f59e0b;
+      font-style: italic;
+      color: #78350f;
+    }
+
+    .section {
+      margin-top: 3rem;
+      margin-bottom: 3rem;
+      padding: 1.5rem;
+      background-color: #f9fafb;
+      border-radius: 0.5rem;
+      border-left: 5px solid #3b82f6;
+    }
+
+    .highlight {
+      background-color: #ecfdf5;
+      border-left: 5px solid #10b981;
+      padding: 1rem 1.5rem;
+      margin: 2rem 0;
+    }
+
+    hr {
+      border: none;
+      height: 1px;
+      background-color: #e5e7eb;
+      margin: 2rem 0;
+    }
+
+    .header, .footer {
+      position: fixed;
+      left: 0;
+      right: 0;
+      color: #6b7280;
+    }
+
+    .header {
+      top: 0;
+      background-color: #e14048;
+      color: #fff;
+      padding: 1rem 2rem;
+      font-size: 16px;
+      font-weight: bold;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .footer {
+      bottom: 0;
+      height: 60px;
+      font-size: 11px;
+      text-align: center;
+      color: #9ca3af;
+      background-color: #f9fafb;
+      border-top: 1px solid #e5e7eb;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="content">
+    {!! $content !!}
+  </div>
+</body>
+</html>

@@ -1,0 +1,181 @@
+<?php
+
+namespace App\Jobs;
+
+use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Foundation\Bus\Dispatchable;
+use Illuminate\Queue\InteractsWithQueue;
+use Illuminate\Queue\SerializesModels;
+use App\Models\Intake;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use MoeMizrak\LaravelOpenrouter\Facades\LaravelOpenRouter;
+use MoeMizrak\LaravelOpenrouter\DTO\ChatData;
+use MoeMizrak\LaravelOpenrouter\DTO\MessageData;
+use MoeMizrak\LaravelOpenrouter\DTO\ResponseFormatData;
+use MoeMizrak\LaravelOpenrouter\Types\RoleType;
+use Spatie\LaravelMarkdown\MarkdownRenderer;
+use Spatie\LaravelPdf\Facades\Pdf;
+
+class GenerateIntakeReportJob implements ShouldQueue
+{
+    use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
+
+    public $timeout = 600; // Increased timeout for Gemini
+
+    public function __construct(
+        public Intake $intake,
+        public string $model = 'google/gemini-2.0-flash-001'
+    ) {}
+
+    public function handle(): void
+    {
+        $intakeData = $this->intake->toArray();
+        $locale = $intakeData['client_language'];
+        $this->intake->update(['ai_processed_at' => null]);
+
+        $inject_before_data = "Make a full detailed functional project proposal based on the following data for the client and agency: ";
+
+        $systemPrompt = <<<EOT
+        You are a highly experienced software engineer at a small Dutch web agency (MKB). You receive structured JSON input from your team after an intake session with a client. This input includes information such as client details, project goals, technical needs, features, users, design ideas, and deadlines.
+        
+        Your task is to generate a complete and professional **project proposal document** ("projectvoorstel") based strictly on the data provided. The document is meant to be **shared with the client**, used for development, and stored internally for alignment.
+        
+        Requirements:
+        
+        1. **Do not assume or invent** any details that aren't explicitly included in the input.
+        2. **Do not include speculative advice or suggestions** like “we recommend” or “it would be nice.”
+        3. Use **unstyled semantic HTML** for output inside the `"report"` field:
+           - Use clean tags: `<h2>`, `<h3>`, `<p>`, `<ul>`, `<li>`, `<strong>`, `<em>`, `<br>`, `<table>` if needed.
+           - Structure the content with proper whitespace and visual separation.
+           - Add emphasis naturally using `<strong>` or `<em>` — e.g., highlight user roles, deadlines, key functions.
+           - Do **not** include CSS classes, IDs, or inline styles.
+           - Do **not** use Markdown, backslashes, or escape characters.
+        4. The output must be **human-readable and clearly structured** — avoid dense blocks or overly short summaries.
+        5. You are allowed to **adapt headings dynamically** based on the content. Use examples like:
+           - <h2>Overview</h2>, <h2>User Roles</h2>, <h2>Key Features</h2>, <h2>Tech Stack</h2>, <h2>Design Guidelines</h2>, <h2>Timeline</h2>, <h2>Estimated Budget</h2>
+           - Or in Dutch: <h2>Projectbeschrijving</h2>, <h2>Gebruikers</h2>, <h2>Belangrijke Functionaliteiten</h2>, etc.
+        6. The text must **logically connect** the roles, features, technologies, and design choices. Don't just list features — describe how things work together.
+        7. Add line breaks and internal section flow to improve visual hierarchy.
+        8. Use the language set in `EXPECTED_OUTPUT_LANGUAGE` — either Dutch (`NLD`) or English (`EN`). Default to English if missing.
+        9. If you are describing the actors and actions make sure to to wrap them in a table.
+        
+        Example output JSON format (in {{$locale}}):
+        
+        {
+          "title": "[Localized title like 'Projectvoorstel' or 'Project Proposal'] [PROJECT_NAME]",
+          "language": "{{$locale}}",
+          "report": "<h2>Projectbeschrijving</h2><p>...</p><h2>Gebruikersrollen</h2><ul><li><strong>Admin:</strong> Beheerder van ...</li></ul>",
+          "estimated_price_eur": 4200
+        }
+        
+        Important:
+        
+        - Do not wrap the JSON with code blocks or explanation text — return only the JSON object.
+        - The `"report"` field must contain valid HTML with real line breaks, ready to be rendered inside a styled Blade template.
+        - The `"estimated_price_eur"` must be a fair MKB-based estimate. For example:
+          - Small web app: €4000–€5000
+          - Informational website: €500–€800
+          - Large dashboard app: up to €9000 depending on scope
+        EOT;
+        
+        
+        
+        
+
+       
+        unset($intakeData['accepted_at'], $intakeData['created_at'], $intakeData['updated_at'], $intakeData['id'], $intakeData['ai_response'], $intakeData['ai_processed_at'], $intakeData['ai_estimated_price']);
+        $intakeData['EXPECTED_OUTPUT_LANGUAGE'] = $locale;
+        $intakeData['budget'] = $this->intake->budget / 100;
+        $intakeDataJson = json_encode($intakeData, JSON_PRETTY_PRINT);
+
+        $system_prompt = new MessageData(content: $systemPrompt, role: RoleType::SYSTEM);
+        $chatData = new ChatData(
+            messages: [
+                $system_prompt,
+                new MessageData(content: $inject_before_data . $intakeDataJson, role: RoleType::USER),
+            ],
+            response_format: new ResponseFormatData(type: 'json_object'),
+            model: $this->model,
+            max_tokens: 4000, // Ensure we get a complete response
+            temperature: 0.1, // Lower temperature for more consistent output
+        );
+
+        \Log::error('System prompt: ', ['prompt' => $systemPrompt]);
+        \Log::error('Intake data: ', ['data' => $intakeDataJson]);
+        $chatResponse = LaravelOpenRouter::chatRequest($chatData);
+        $aiContent = $chatResponse->choices[0]['message']['content'];
+        \Log::error('AI response raw: ', ['response' => $aiContent, 'type' => gettype($aiContent), 'length' => strlen($aiContent)]);
+        
+        // Clean up the response - remove any markdown code blocks if present
+        $cleanedContent = trim($aiContent);
+        if (str_starts_with($cleanedContent, '```json')) {
+            $cleanedContent = substr($cleanedContent, 7);
+        }
+        if (str_ends_with($cleanedContent, '```')) {
+            $cleanedContent = substr($cleanedContent, 0, -3);
+        }
+        $cleanedContent = trim($cleanedContent);
+        
+        // Remove control characters that cause JSON decode issues
+        $cleanedContent = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', '', $cleanedContent);
+        // Normalize line endings
+        $cleanedContent = str_replace(["\r\n", "\r"], "\n", $cleanedContent);
+        
+        $content = json_decode($cleanedContent, true);
+        \Log::error('AI response decoded: ', ['response' => $content, 'json_error' => json_last_error_msg()]);
+        
+        // If JSON decode failed, try to fix common issues
+        if ($content === null) {
+            \Log::warning('JSON decode failed, attempting to fix truncated response');
+            
+            // Check if the response ends with a quote (indicating it might be truncated)
+            if (!str_ends_with($cleanedContent, '"}')) {
+                // Try to find the last complete object and close it
+                $lastQuotePos = strrpos($cleanedContent, '"');
+                if ($lastQuotePos !== false) {
+                    $cleanedContent = substr($cleanedContent, 0, $lastQuotePos + 1) . '}';
+                    \Log::info('Attempting to fix truncated JSON: ' . substr($cleanedContent, -50));
+                    $content = json_decode($cleanedContent, true);
+                }
+            }
+        }
+
+        if (!isset($content['report'])) {
+            throw new \Exception('AI response is missing required "report" field');
+        }
+
+        $html = $content['report'];
+
+        $random_uuid = Str::uuid();
+        $filename = 'intake-report-' . $this->intake->id . '-' . $random_uuid . '.pdf';
+
+        $pdf = Pdf::view('templates.pdf.intakeky-branded-pixel-development.template', ['content' => $html])
+            ->headerView('templates.pdf.intakeky-branded-pixel-development.header', ['title' => $content['title']])
+            ->footerView('templates.pdf.intakeky-branded-pixel-development.footer')
+            ->withBrowsershot(function ($browsershot) {
+                return $browsershot->writeOptionsToFile();
+            })
+            ->format('A4')
+            ->disk('public');
+
+        if (!Storage::disk('public')->exists('reports')) {
+            Storage::disk('public')->makeDirectory('reports');
+        }
+
+        $pdf->save('reports/' . $filename);
+
+        $updateData = [
+            'ai_response' => $aiContent,
+            'ai_processed_at' => now(),
+            'ai_pdf_path' => 'reports/' . $filename,
+        ];
+        
+        if (isset($content['estimated_price_eur']) && is_numeric($content['estimated_price_eur']) && $content['estimated_price_eur'] > 0) {
+            $updateData['ai_estimated_price'] = $content['estimated_price_eur'];
+        }
+        
+        $this->intake->update($updateData);
+    }
+}
