@@ -31,10 +31,9 @@ class IntakeResource extends Resource
     protected static ?string $subheading = 'Create a new client intake form to gather project requirements';
     protected static ?string $navigationIcon = 'heroicon-o-rectangle-stack';
 
-    public static function form(Form $form): Form
+    protected static function getLanguages(): array
     {
-        
-        $languages = [
+        return [
             'eng' => 'English',
             'nld' => 'Dutch',
             'deu' => 'German',
@@ -55,6 +54,12 @@ class IntakeResource extends Resource
             'bul' => 'Bulgarian',
             'hrv' => 'Croatian',
         ];
+    }
+
+    public static function form(Form $form): Form
+    {
+        
+        $languages = static::getLanguages();
         
         
 
@@ -165,6 +170,13 @@ class IntakeResource extends Resource
                     ->label('Company')
                     ->searchable()
                     ->sortable(),
+
+                Tables\Columns\TextColumn::make('client_language')
+                    ->label('Language')
+                    ->formatStateUsing(function ($state) {
+                        $languages = static::getLanguages();
+                        return $languages[$state] ?? $state;
+                    }),
                 
                 Tables\Columns\TextColumn::make('project_name')
                     ->label('Project')
