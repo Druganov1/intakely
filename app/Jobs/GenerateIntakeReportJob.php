@@ -29,6 +29,49 @@ class GenerateIntakeReportJob implements ShouldQueue
         public string $model = 'google/gemini-2.0-flash-001'
     ) {}
 
+
+    public function wrapPlantUmlIdentifiers(string $uml): string
+    {
+        $lines = explode("\n", $uml);
+        $wrapped = [];
+    
+        foreach ($lines as $line) {
+            // Skip empty lines or start/end
+            if (trim($line) === '' || str_starts_with(trim($line), '@')) {
+                $wrapped[] = $line;
+                continue;
+            }
+    
+            // Match arrow-style lines: A -> B : message
+            if (preg_match('/^(.*?)->(.*?):(.*)$/', $line, $matches)) {
+                $from = trim($matches[1]);
+                $to = trim($matches[2]);
+                $msg = trim($matches[3]);
+    
+                $from = preg_match('/\s/', $from) && !str_starts_with($from, '"') ? "\"$from\"" : $from;
+                $to = preg_match('/\s/', $to) && !str_starts_with($to, '"') ? "\"$to\"" : $to;
+    
+                $wrapped[] = "$from -> $to : $msg";
+            } else {
+                // Handle other lines like 'actor X'
+                $wrapped[] = preg_replace_callback(
+                    '/^(actor|participant|component|entity|boundary|control|database)\s+(.+)$/i',
+                    function ($m) {
+                        $type = $m[1];
+                        $name = trim($m[2]);
+                        if (str_contains($name, ' ') && !str_starts_with($name, '"')) {
+                            $name = "\"$name\"";
+                        }
+                        return "$type $name";
+                    },
+                    $line
+                );
+            }
+        }
+    
+        return implode("\n", $wrapped);
+    }
+    
     public function handle(): void
     {
         $intakeData = $this->intake->toArray();
@@ -58,8 +101,17 @@ class GenerateIntakeReportJob implements ShouldQueue
            - Or in Dutch: <h2>Projectbeschrijving</h2>, <h2>Gebruikers</h2>, <h2>Belangrijke Functionaliteiten</h2>, etc.
         6. The text must **logically connect** the roles, features, technologies, and design choices. Don't just list features — describe how things work together.
         7. Add line breaks and internal section flow to improve visual hierarchy.
-        8. Use the language set in `EXPECTED_OUTPUT_LANGUAGE` — either Dutch (`NLD`) or English (`EN`). Default to English if missing.
-        9. If you are describing the actors and actions make sure to to wrap them in a table.
+        8. Use the language set in `EXPECTED_OUTPUT_LANGUAGE` (e.g., `"nld"`, `"en"`, `"fra"`, `"deu"`, etc.). All content must be fully localized to this language — including the `"report"`, diagram `"title"`, `"subtitle"`, and also all text content inside each `"uml"` block. If the language is unknown or unsupported, default to English.
+        9. If you are describing the actors and actions make sure to wrap them in a table.
+        
+        10. Include a `"diagrams"` field in the JSON output. This is an array of PlantUML diagrams that visually represent important processes, workflows or system structures based on the input data. Each diagram must contain:
+           - `"title"`: A short, localized label for the diagram
+           - `"subtitle"`: A short, localized sentence explaining what the diagram represents
+           - `"uml"`: A valid PlantUML string that contains all labels, actors, messages and arrows written in the same language defined by `EXPECTED_OUTPUT_LANGUAGE`. This includes actor names, component names, and message text. For example, do **not** use "Klant" when the language is English — use "Customer".
+        
+        11. If the input describes multiple flows or roles (e.g., customer login, repair pickup, admin dashboards, delivery flows, user registration, status tracking, backoffice management), generate a separate diagram for each relevant topic. Do **not** limit the output to one diagram.
+        
+        12. Only generate diagrams that meaningfully visualize a real process or structure. Do not include redundant diagrams. Prefer sequence diagrams for user flows and component diagrams for system architecture, where applicable.
         
         Example output JSON format (in {{$locale}}):
         
@@ -67,11 +119,22 @@ class GenerateIntakeReportJob implements ShouldQueue
           "title": "[Localized title like 'Projectvoorstel' or 'Project Proposal'] [PROJECT_NAME]",
           "language": "{{$locale}}",
           "report": "<h2>Projectbeschrijving</h2><p>...</p><h2>Gebruikersrollen</h2><ul><li><strong>Admin:</strong> Beheerder van ...</li></ul>",
-          "estimated_price_eur": 4200
+          "estimated_price_eur": 4200,
+          "diagrams": [
+            {
+              "title": "Login process",
+              "subtitle": "This diagram shows how customers authenticate using a magic link",
+              "uml": "@startuml\nactor Customer\nCustomer -> Web App : Enter email\nWeb App -> Mail Server : Send magic link\nCustomer -> Mail : Clicks link\n@enduml"
+            },
+            {
+              "title": "Delivery flow",
+              "subtitle": "Shows how a driver picks up and returns the coffee machine",
+              "uml": "@startuml\nactor Driver\nDriver -> Dashboard : View pickups\nDriver -> Customer : Collect machine\nDriver -> Workshop : Deliver for repair\n@enduml"
+            }
+          ]
         }
         
         Important:
-        
         - Do not wrap the JSON with code blocks or explanation text — return only the JSON object.
         - The `"report"` field must contain valid HTML with real line breaks, ready to be rendered inside a styled Blade template.
         - The `"estimated_price_eur"` must be a fair MKB-based estimate. For example:
@@ -79,6 +142,7 @@ class GenerateIntakeReportJob implements ShouldQueue
           - Informational website: €500–€800
           - Large dashboard app: up to €9000 depending on scope
         EOT;
+        
         
         
         
@@ -108,6 +172,7 @@ class GenerateIntakeReportJob implements ShouldQueue
         $aiContent = $chatResponse->choices[0]['message']['content'];
         \Log::error('AI response raw: ', ['response' => $aiContent, 'type' => gettype($aiContent), 'length' => strlen($aiContent)]);
         
+ 
         // Clean up the response - remove any markdown code blocks if present
         $cleanedContent = trim($aiContent);
         if (str_starts_with($cleanedContent, '```json')) {
@@ -125,7 +190,11 @@ class GenerateIntakeReportJob implements ShouldQueue
         
         $content = json_decode($cleanedContent, true);
         \Log::error('AI response decoded: ', ['response' => $content, 'json_error' => json_last_error_msg()]);
-        
+        foreach ($content["diagrams"] as &$diagram) {
+            if (!empty($diagram["uml"])) {
+                $diagram["uml"] = $this->wrapPlantUmlIdentifiers($diagram["uml"]);
+            }
+        }
         // If JSON decode failed, try to fix common issues
         if ($content === null) {
             \Log::warning('JSON decode failed, attempting to fix truncated response');
