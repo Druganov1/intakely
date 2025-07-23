@@ -180,11 +180,26 @@
       align-items: center;
       justify-content: center;
     }
+
+    /* diagram image is a bit too large, so we need to scale it down */
+    .diagram-image {
+      width: 50%;
+      height: auto;
+    }
   </style>
 </head>
 <body>
   <div class="content">
     {!! $content !!}
+    @if (isset($diagrams))
+    <h2>{{ $diagram_title }}</h2>
+
+      @foreach ($diagrams as $diagram)
+      <h3>{{ $diagram['title'] }}</h3>
+        <p>{{ $diagram['subtitle'] }}</p>
+        <img class="diagram-image" src="{{ asset($diagram['svg_path']) }}" alt="{{ $diagram['title'] }}">
+      @endforeach
+    @endif
   </div>
 </body>
 </html>

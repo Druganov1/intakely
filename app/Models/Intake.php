@@ -35,7 +35,8 @@ class Intake extends Model
         'ai_processed_at',
         'client_accepted_at',
         'ai_pdf_path',
-        'client_language'
+        'client_language',
+        'out_of_scope_items'
     ];
 
     protected $casts = [

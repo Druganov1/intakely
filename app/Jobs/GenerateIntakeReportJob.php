@@ -17,6 +17,7 @@ use MoeMizrak\LaravelOpenrouter\DTO\ResponseFormatData;
 use MoeMizrak\LaravelOpenrouter\Types\RoleType;
 use Spatie\LaravelMarkdown\MarkdownRenderer;
 use Spatie\LaravelPdf\Facades\Pdf;
+use App\Http\Controllers\PlantUMLHandler;
 
 class GenerateIntakeReportJob implements ShouldQueue
 {
@@ -112,10 +113,13 @@ class GenerateIntakeReportJob implements ShouldQueue
         11. If the input describes multiple flows or roles (e.g., customer login, repair pickup, admin dashboards, delivery flows, user registration, status tracking, backoffice management), generate a separate diagram for each relevant topic. Do **not** limit the output to one diagram.
         
         12. Only generate diagrams that meaningfully visualize a real process or structure. Do not include redundant diagrams. Prefer sequence diagrams for user flows and component diagrams for system architecture, where applicable.
+        13. the diagram_title should be a simple localized title like 'Visualisatie technische structuur' or 'Technical structure visualization', and not project specific like "Visualisatie van de reparatie aanvraag flow" since these are already in the diagram titles themselves, this will just be used as a title for the part of the report that contains the diagrams.
         
         Example output JSON format (in {{$locale}}):
         
         {
+            
+          "diagram_title": "[Localized title like 'Visualisatie technische structuur' or 'Technical structure visualization']",
           "title": "[Localized title like 'Projectvoorstel' or 'Project Proposal'] [PROJECT_NAME]",
           "language": "{{$locale}}",
           "report": "<h2>Projectbeschrijving</h2><p>...</p><h2>Gebruikersrollen</h2><ul><li><strong>Admin:</strong> Beheerder van ...</li></ul>",
@@ -216,11 +220,16 @@ class GenerateIntakeReportJob implements ShouldQueue
         }
 
         $html = $content['report'];
+        $diagrams = $content['diagrams'];
+        foreach ($diagrams as &$diagram) {
+            $diagram['svg_path'] = PlantUMLHandler::pumlToSvg($diagram['uml']);
+        }
+
 
         $random_uuid = Str::uuid();
         $filename = 'intake-report-' . $this->intake->id . '-' . $random_uuid . '.pdf';
 
-        $pdf = Pdf::view('templates.pdf.intakeky-branded-pixel-development.template', ['content' => $html])
+        $pdf = Pdf::view('templates.pdf.intakeky-branded-pixel-development.template', ['content' => $html, 'diagrams' => $diagrams, 'diagram_title' => $content['diagram_title']])
             ->headerView('templates.pdf.intakeky-branded-pixel-development.header', ['title' => $content['title']])
             ->footerView('templates.pdf.intakeky-branded-pixel-development.footer')
             ->withBrowsershot(function ($browsershot) {

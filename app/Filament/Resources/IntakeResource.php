@@ -24,6 +24,8 @@ use Filament\Forms\Components\Money;
 use Pelmered\FilamentMoneyField\Forms\Components\MoneyInput;
 use Pelmered\FilamentMoneyField\Tables\Columns\MoneyColumn;
 use Symfony\Component\Intl\Languages;
+use Illuminate\Support\HtmlString;
+use Illuminate\Support\Facades\Blade;
 
 class IntakeResource extends Resource
 {
@@ -100,6 +102,7 @@ class IntakeResource extends Resource
                         ])->required(),
                     MarkdownEditor::make('project_description')->label('Project description')->columnSpanFull()->required()
                         ->placeholder('Briefly describe the project goals and scope'),
+                    Textarea::make('out_of_scope_items')->label(fn()=> new HtmlString(Blade::render('<x-heroicon-c-no-symbol class="h-4 w-4 inline-block" /> Out of scope items')))->placeholder('Items that are not in the scope of the project')->helperText('If the client explicitly mentions items that are not in the scope of the project, or functions that are not wanted, you can list them here.')->columnSpanFull(),
                 ])->columns(2)->icon('heroicon-c-document-text'),
     
             Section::make('Technical requirements')
