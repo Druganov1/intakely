@@ -36,7 +36,8 @@ class Intake extends Model
         'client_accepted_at',
         'ai_pdf_path',
         'client_language',
-        'out_of_scope_items'
+        'out_of_scope_items',
+        'share_token'
     ];
 
     protected $casts = [

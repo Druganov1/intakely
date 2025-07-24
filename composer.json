@@ -21,7 +21,8 @@
         "spatie/laravel-markdown": "^2.7",
         "spatie/laravel-pdf": "^1.6",
         "symfony/intl": "^7.3",
-        "tightenco/ziggy": "^2.4"
+        "tightenco/ziggy": "^2.4",
+        "webbingbrasil/filament-copyactions": "^3.0"
     },
     "require-dev": {
         "fakerphp/faker": "^1.23",

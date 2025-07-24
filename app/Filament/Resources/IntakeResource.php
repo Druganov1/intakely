@@ -26,6 +26,11 @@ use Pelmered\FilamentMoneyField\Tables\Columns\MoneyColumn;
 use Symfony\Component\Intl\Languages;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Facades\Blade;
+use Webbingbrasil\FilamentCopyActions\Forms\Actions\CopyAction;
+use Illuminate\Support\Str;
+use Filament\Notifications\Notification;
+use Filament\Actions\Action;
+
 
 class IntakeResource extends Resource
 {
@@ -67,6 +72,21 @@ class IntakeResource extends Resource
 
         return $form
         ->schema([
+            Section::make('Proposal share link')
+                ->schema([
+                    TextInput::make('share_token')
+                        ->label('Share link')
+                        ->formatStateUsing(function ($state) {
+                            if (!$state) {
+                                return null;
+                            }
+                            return route('review-proposal', $state);
+                        })
+                        ->suffixAction(CopyAction::make())
+                        ->placeholder('This proposal has not been shared yet.'),
+                ])->icon('heroicon-c-share')->visibleOn('view'),
+
+
             Section::make('Client information')
                 ->schema([
                     TextInput::make('client_name')->label('Client name')->required()->placeholder('John Doe'),
@@ -259,7 +279,40 @@ class IntakeResource extends Resource
                 ->icon('heroicon-c-sparkles')
                 ->url(fn ($record) => route('filament.admin.resources.intakes.generate-pdf', $record))
                 ->openUrlInNewTab(),
+                
+               
+                Tables\Actions\Action::make('shareProposal')
+                ->label('Share proposal')
+                ->icon('heroicon-s-share')
+                ->color('primary')
+                ->modal()
+                ->beforeFormFilled(function ($record, Tables\Actions\Action $action) {
+                  
+                    $uuid = Str::uuid()->toString();
+                    Notification::make()
+                    ->title('Share link generated')
+                    ->success()
+                    ->send();
+                    $record->share_token = $uuid;
+                    $record->save();
+          
+
+                })
+                ->form([
+                
+                    TextInput::make('share_url')
+                        ->label('Share URL')
+                        ->suffixAction(CopyAction::make()->copyable(fn ($record) => route('review-proposal', $record->share_token)))
+                        ->default(fn ($record) => route('review-proposal', $record->share_token))
+                        ->disabled(),
+                ])
+                ->modalHeading('Generated proposal share link')
+                ->modalDescription('You can share this link with the client to allow them to review the proposal and accept or reject it.')
+                ->modalWidth('md')
+                ->modalSubmitAction(false),
                 ]),
+
+            
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
