@@ -191,11 +191,11 @@
 <body>
   <div class="content">
     {!! $content !!}
-    @if (isset($diagrams))
-    <h2>{{ $diagram_title }}</h2>
+    @if (isset($diagrams) && !empty($diagrams))
+      <h2>{{ $diagram_title }}</h2>
 
       @foreach ($diagrams as $diagram)
-      <h3>{{ $diagram['title'] }}</h3>
+        <h3>{{ $diagram['title'] }}</h3>
         <p>{{ $diagram['subtitle'] }}</p>
         <img class="diagram-image" src="{{ asset($diagram['svg_path']) }}" alt="{{ $diagram['title'] }}">
       @endforeach

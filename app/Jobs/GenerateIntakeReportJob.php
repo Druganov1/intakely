@@ -114,7 +114,7 @@ class GenerateIntakeReportJob implements ShouldQueue
         
         12. Only generate diagrams that meaningfully visualize a real process or structure. Do not include redundant diagrams. Prefer sequence diagrams for user flows and component diagrams for system architecture, where applicable.
         13. the diagram_title should be a simple localized title like 'Visualisatie technische structuur' or 'Technical structure visualization', and not project specific like "Visualisatie van de reparatie aanvraag flow" since these are already in the diagram titles themselves, this will just be used as a title for the part of the report that contains the diagrams.
-        
+        14. Only create diagrams that are relevant to the project. Do not create diagrams that are not relevant to the project, for example if the project is about a info website, or webshop that does not require a custom backend, do not create diagrams. But for a web app with custom functionality, create diagrams.
         Example output JSON format (in {{$locale}}):
         
         {
