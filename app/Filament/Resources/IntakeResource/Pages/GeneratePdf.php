@@ -38,7 +38,8 @@ class GeneratePdf extends Page
             \Log::info('PDF already exists, showing completed state');
             $this->isGenerating = false;
             $this->isCompleted = true;
-            $this->pdfUrl = Storage::disk('public')->url($this->getRecord()->ai_pdf_path);
+            // For authenticated users, we can access without token since they're admin
+            $this->pdfUrl = route('pdf.view', $this->getRecord());
         } else {
             \Log::info('PDF does not exist, starting generation and polling');
             // Dispatch the job for PDF generation
@@ -87,7 +88,8 @@ class GeneratePdf extends Page
                 // Success
                 \Log::info('PDF generation successful');
                 $this->isCompleted = true;
-                $this->pdfUrl = Storage::disk('public')->url($intake->ai_pdf_path);
+                // For authenticated users, we can access without token since they're admin
+                $this->pdfUrl = route('pdf.view', $intake);
                 
                 Notification::make()
                     ->title('PDF Generated Successfully!')

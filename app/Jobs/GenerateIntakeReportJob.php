@@ -236,10 +236,10 @@ class GenerateIntakeReportJob implements ShouldQueue
                 return $browsershot->writeOptionsToFile();
             })
             ->format('A4')
-            ->disk('public');
+            ->disk('local');
 
-        if (!Storage::disk('public')->exists('reports')) {
-            Storage::disk('public')->makeDirectory('reports');
+        if (!Storage::disk('local')->exists('reports')) {
+            Storage::disk('local')->makeDirectory('reports');
         }
 
         $pdf->save('reports/' . $filename);

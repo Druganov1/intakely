@@ -186,11 +186,74 @@
       width: 50%;
       height: auto;
     }
+
+
+
+    .signature-page-break {
+  page-break-before: always;
+}
+
+.signature-container {
+  height: 100vh;
+  position: relative;
+  padding: 0 56px;
+  box-sizing: border-box;
+}
+
+.signature-wrapper {
+  position: absolute;
+  bottom: 100px; /* 80px footer + 20px spacing */
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: space-between;
+}
+
+.signature-column {
+  width: 45%;
+  text-align: center;
+}
+
+.signature-label {
+  font-weight: bold;
+  font-size: 14px;
+  color: #1f2937;
+}
+
+.signature-image img {
+  max-height: 60px;
+  margin-bottom: 0.5rem;
+}
+
+.signature-placeholder {
+  height: 60px;
+  width: 100%;
+  background-color: #f3f4f6;
+  border: 1px dashed #d1d5db;
+  margin-bottom: 0.5rem;
+}
+
+.signature-line {
+  width: 100%;
+  border-top: 2px solid #e14048;
+  margin: 1rem 0 0.5rem;
+}
+
+.signature-date {
+  font-size: 11px;
+  color: #6b7280;
+}
+
+
+
+
   </style>
 </head>
 <body>
   <div class="content">
+    @if(isset($content))
     {!! $content !!}
+    @endif
     @if (isset($diagrams) && !empty($diagrams))
       <h2>{{ $diagram_title }}</h2>
 
@@ -200,6 +263,50 @@
         <img class="diagram-image" src="{{ asset($diagram['svg_path']) }}" alt="{{ $diagram['title'] }}">
       @endforeach
     @endif
+    <div class="signature-page-break">
+      <div class="signature-container">
+        <div class="signature-wrapper">
+          <!-- Left -->
+          <div class="signature-column">
+            <div class="signature-label">Pixel Development</div>
+            <div class="signature-image">
+             
+                <img src="{{ url('storage/signatures/pixel-development.png') }}" alt="Agency Signature">
+              
+            </div>
+            <div class="signature-line"></div>
+            <div class="signature-date">
+      
+                Ondertekend op {{ \Carbon\Carbon::parse(now())->format('d-m-Y') }}
+    
+             
+            </div>
+          </div>
+    
+          <!-- Right -->
+          <div class="signature-column">
+            <div class="signature-label">Klant</div>
+            <div class="signature-image">
+              @if(isset($client_signature))
+                <img src="{{ asset($client_signature) }}" alt="Client Signature">
+              @else
+                <div class="signature-placeholder"></div>
+              @endif
+            </div>
+            <div class="signature-line"></div>
+            <div class="signature-date">
+              @if(isset($client_signed_at))
+                Ondertekend op {{ \Carbon\Carbon::parse($client_signed_at)->format('d-m-Y') }}
+              @else
+                Nog niet ondertekend
+              @endif
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    
   </div>
 </body>
 </html>
