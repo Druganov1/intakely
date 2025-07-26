@@ -245,7 +245,7 @@ class GenerateIntakeReportJob implements ShouldQueue
             ->withBrowsershot(function (Browsershot $b) {
                 if (App::environment('production')) {
                     // Production environment (using Coolify / Linux / ARM)
-                    $b->setChromePath('/usr/bin/chromium')
+                    $b->setChromePath('/root/.nix-profile/bin/chromium')
                       ->noSandbox()
                       ->writeOptionsToFile();
                 } else {
