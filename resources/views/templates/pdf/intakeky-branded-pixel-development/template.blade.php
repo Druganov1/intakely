@@ -260,7 +260,7 @@
       @foreach ($diagrams as $diagram)
         <h3>{{ $diagram['title'] }}</h3>
         <p>{{ $diagram['subtitle'] }}</p>
-        <img class="diagram-image" src="{{ asset($diagram['svg_path']) }}" alt="{{ $diagram['title'] }}">
+        <img class="diagram-image" src="{{ public_path($diagram['svg_path']) }}" alt="{{ $diagram['title'] }}">
       @endforeach
     @endif
     <div class="signature-page-break">
@@ -271,7 +271,7 @@
             <div class="signature-label">Pixel Development</div>
             <div class="signature-image">
              
-                <img src="{{ url('storage/signatures/pixel-development.png') }}" alt="Agency Signature">
+                <img src="{{ public_path('storage/signatures/pixel-development.png') }}" alt="Agency Signature">
               
             </div>
             <div class="signature-line"></div>
@@ -288,7 +288,7 @@
             <div class="signature-label">Klant</div>
             <div class="signature-image">
               @if(isset($client_signature))
-                <img src="{{ asset($client_signature) }}" alt="Client Signature">
+                <img src="{{ public_path($client_signature) }}" alt="Client Signature">
               @else
                 <div class="signature-placeholder"></div>
               @endif
