@@ -139,6 +139,13 @@ class GenerateIntakeReportJob implements ShouldQueue
         }
         
         Important:
+        - All UML identifiers (like component names or actors) **must be properly quoted if they contain spaces or special characters**.
+        - If using square brackets (e.g. `[Label]`), wrap the entire label in quotes **and define an alias**. For example:
+        - ✅ `component "WordPress [Website]" as WordPress`
+        - ✅ `actor "Repair Requester" as Requester`
+        - ❌ `component WordPress [Website]`
+        - Never mix unquoted names and labels directly (e.g., `component A [B]` is invalid).
+
         - Do not wrap the JSON with code blocks or explanation text — return only the JSON object.
         - The `"report"` field must contain valid HTML with real line breaks, ready to be rendered inside a styled Blade template.
         - The `"estimated_price_eur"` must be a fair MKB-based estimate. For example:
