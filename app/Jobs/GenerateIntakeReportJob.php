@@ -18,6 +18,7 @@ use MoeMizrak\LaravelOpenrouter\Types\RoleType;
 use Spatie\LaravelMarkdown\MarkdownRenderer;
 use Spatie\LaravelPdf\Facades\Pdf;
 use App\Http\Controllers\PlantUMLHandler;
+use Spatie\Browsershot\Browsershot;
 
 class GenerateIntakeReportJob implements ShouldQueue
 {
