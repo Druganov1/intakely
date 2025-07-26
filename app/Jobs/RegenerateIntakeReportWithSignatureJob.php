@@ -12,6 +12,8 @@ use Illuminate\Support\Facades\Storage;
 use Spatie\LaravelPdf\Facades\Pdf;
 use App\Http\Controllers\PlantUMLHandler;
 use Spatie\Browsershot\Browsershot;
+use Illuminate\Support\Facades\App;
+
 
 class RegenerateIntakeReportWithSignatureJob implements ShouldQueue
 {
