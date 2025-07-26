@@ -123,8 +123,18 @@ class RegenerateIntakeReportWithSignatureJob implements ShouldQueue
             ])
             ->headerView('templates.pdf.intakeky-branded-pixel-development.header', ['title' => $content['title']])
             ->footerView('templates.pdf.intakeky-branded-pixel-development.footer')
-            ->withBrowsershot(function ($browsershot) {
-                return $browsershot->writeOptionsToFile();
+            ->withBrowsershot(function (Browsershot $b) {
+                if (App::environment('production')) {
+                    // Production environment (using Coolify / Linux / ARM)
+                    $b->setChromePath('/usr/bin/chromium')
+                      ->noSandbox()
+                      ->writeOptionsToFile();
+                } else {
+                    // Local Windows (or other dev environment)
+                    $b->noSandbox()
+                    ->writeOptionsToFile();
+                    // Don't set Chrome path or write options to file
+                }
             })
             ->format('A4')
             ->disk('local');
