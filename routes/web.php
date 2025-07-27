@@ -20,6 +20,9 @@ Route::get('/pdf/download/{intake}', [ProposalController::class, 'downloadPdf'])
 // Approval route (token-based security)
 Route::post('/api/intakes/{intake}/approve', [ProposalController::class, 'approve'])->name('intake.approve');
 
+// Job status check route (token-based security)
+Route::get('/api/intakes/{intake}/job-status', [ProposalController::class, 'checkJobStatus'])->name('intake.job-status');
+
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', function () {
         return Inertia::render('dashboard');

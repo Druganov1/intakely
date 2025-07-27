@@ -247,10 +247,12 @@ class GenerateIntakeReportJob implements ShouldQueue
                     // Production environment (using Coolify / Linux / ARM)
                     $b->setChromePath('/root/.nix-profile/bin/chromium')
                       ->noSandbox()
+                      ->waitUntilNetworkIdle()
                       ->writeOptionsToFile();
                 } else {
                     // Local Windows (or other dev environment)
                     $b->noSandbox()
+                    ->waitUntilNetworkIdle()
                     ->writeOptionsToFile();
                     // Don't set Chrome path or write options to file
                 }

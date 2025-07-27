@@ -31,7 +31,10 @@ export default function ReviewProposal({ intake, pdfUrl, token }: Props) {
     const [isSignatureModalOpen, setIsSignatureModalOpen] = useState(false);
     const [isSignatureValid, setIsSignatureValid] = useState(false);
     const [isApproved, setIsApproved] = useState(!!intake.client_accepted_at);
+    const [isPdfRegenerating, setIsPdfRegenerating] = useState(false);
+    const [currentPdfUrl, setCurrentPdfUrl] = useState(pdfUrl);
     const signatureRef = useRef<SignatureCanvas>(null);
+    const pollingIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
     // Handle scroll locking when modal is open
     useEffect(() => {
@@ -62,6 +65,54 @@ export default function ReviewProposal({ intake, pdfUrl, token }: Props) {
         };
     }, [isPdfModalOpen, isSignatureModalOpen]);
 
+    // Cleanup polling interval on unmount
+    useEffect(() => {
+        return () => {
+            if (pollingIntervalRef.current) {
+                clearInterval(pollingIntervalRef.current);
+            }
+        };
+    }, []);
+
+    const startPollingForPdf = () => {
+        setIsPdfRegenerating(true);
+
+        // Start polling every 2 seconds
+        pollingIntervalRef.current = setInterval(async () => {
+            try {
+                // Check job status using the new endpoint
+                const response = await axios.get(`/api/intakes/${intake.id}/job-status?token=${token}`);
+
+                if (response.data.success && response.data.isCompleted) {
+                    // Job is completed, reload the page to get the updated PDF
+                    setIsPdfRegenerating(false);
+
+                    if (pollingIntervalRef.current) {
+                        clearInterval(pollingIntervalRef.current);
+                        pollingIntervalRef.current = null;
+                    }
+
+                    // Reload the page to get the updated PDF with signature
+                    window.location.reload();
+                }
+            } catch (error) {
+                // If there's an error, the job might still be running
+                console.log('Job still running...');
+            }
+        }, 2000);
+
+        // Stop polling after 60 seconds to prevent infinite polling
+        setTimeout(() => {
+            if (pollingIntervalRef.current) {
+                clearInterval(pollingIntervalRef.current);
+                pollingIntervalRef.current = null;
+                setIsPdfRegenerating(false);
+                console.log('Job timeout - reloading page');
+                window.location.reload();
+            }
+        }, 60000);
+    };
+
     const handleAccept = () => {
         setIsSignatureModalOpen(true);
     };
@@ -75,7 +126,7 @@ export default function ReviewProposal({ intake, pdfUrl, token }: Props) {
     const handleDownload = () => {
         // Create a temporary link to download the PDF
         const link = document.createElement('a');
-        link.href = pdfUrl;
+        link.href = currentPdfUrl;
         link.download = `intake-report-${intake.id}.pdf`;
         document.body.appendChild(link);
         link.click();
@@ -127,11 +178,12 @@ export default function ReviewProposal({ intake, pdfUrl, token }: Props) {
             });
 
             if (response.data.success) {
-                // Close modal and reload the page to show updated state
+                // Close modal and update approval state
                 closeSignatureModal();
                 setIsApproved(true);
-                // Reload the page to get updated PDF and data
-                window.location.reload();
+
+                // Start polling for the updated PDF instead of immediately reloading
+                startPollingForPdf();
             }
         } catch (error) {
             console.error('Approval failed:', error);
@@ -200,13 +252,15 @@ export default function ReviewProposal({ intake, pdfUrl, token }: Props) {
                                         <CardTitle className="flex items-center gap-2 text-white">
                                             <Eye className="h-5 w-5 text-gray-400" />
                                             Voorstel Voorvertoning
+                                            {isPdfRegenerating && <Badge className="ml-2 bg-[#F59E0B] text-white">PDF Word Bijgewerkt...</Badge>}
                                         </CardTitle>
                                         <div className="flex items-center gap-2">
                                             <Button
                                                 variant="outline"
                                                 size="sm"
                                                 onClick={openPdfModal}
-                                                className="flex items-center gap-2 border-[hsla(0,0%,100%,.1)] text-gray-300 hover:bg-[#18181b] hover:text-white"
+                                                disabled={isPdfRegenerating}
+                                                className="flex items-center gap-2 border-[hsla(0,0%,100%,.1)] text-gray-300 hover:bg-[#18181b] hover:text-white disabled:opacity-50"
                                             >
                                                 <Maximize2 className="h-4 w-4" />
                                                 Volledig Scherm
@@ -215,7 +269,8 @@ export default function ReviewProposal({ intake, pdfUrl, token }: Props) {
                                                 variant="outline"
                                                 size="sm"
                                                 onClick={handleDownload}
-                                                className="flex items-center gap-2 border-[hsla(0,0%,100%,.1)] text-gray-300 hover:bg-[#18181b] hover:text-white"
+                                                disabled={isPdfRegenerating}
+                                                className="flex items-center gap-2 border-[hsla(0,0%,100%,.1)] text-gray-300 hover:bg-[#18181b] hover:text-white disabled:opacity-50"
                                             >
                                                 <Download className="h-4 w-4" />
                                                 PDF Downloaden
@@ -226,9 +281,9 @@ export default function ReviewProposal({ intake, pdfUrl, token }: Props) {
                                 <CardContent className="p-2 sm:p-4">
                                     {/* PDF Viewer */}
                                     <div className="h-[calc(100vh-16rem)] min-h-[500px] w-full overflow-hidden rounded-lg border border-[hsla(0,0%,100%,.1)] bg-[#09090b]">
-                                        {pdfUrl ? (
+                                        {currentPdfUrl ? (
                                             <iframe
-                                                src={`${pdfUrl}#toolbar=1&navpanes=1&scrollbar=1&view=FitH`}
+                                                src={`${currentPdfUrl}#toolbar=1&navpanes=1&scrollbar=1&view=FitH`}
                                                 className="h-full w-full"
                                                 title="Voorstel PDF"
                                                 style={{
@@ -327,6 +382,12 @@ export default function ReviewProposal({ intake, pdfUrl, token }: Props) {
                                                         ? new Date(intake.client_accepted_at).toLocaleDateString('nl-NL')
                                                         : 'onbekende datum'}
                                                 </p>
+                                                {isPdfRegenerating && (
+                                                    <div className="mt-3 flex items-center justify-center gap-2 text-sm text-[#F59E0B]">
+                                                        <div className="h-4 w-4 animate-spin rounded-full border-b-2 border-[#F59E0B]"></div>
+                                                        PDF wordt bijgewerkt met uw handtekening...
+                                                    </div>
+                                                )}
                                             </div>
                                         </div>
                                     ) : (
@@ -384,7 +445,8 @@ export default function ReviewProposal({ intake, pdfUrl, token }: Props) {
                                     variant="outline"
                                     size="sm"
                                     onClick={handleDownload}
-                                    className="flex items-center gap-2 border-[hsla(0,0%,100%,.1)] text-gray-300 hover:bg-[#18181b] hover:text-white"
+                                    disabled={isPdfRegenerating}
+                                    className="flex items-center gap-2 border-[hsla(0,0%,100%,.1)] text-gray-300 hover:bg-[#18181b] hover:text-white disabled:opacity-50"
                                 >
                                     <Download className="h-4 w-4" />
                                     Downloaden
@@ -403,9 +465,9 @@ export default function ReviewProposal({ intake, pdfUrl, token }: Props) {
 
                         {/* PDF Content */}
                         <div className="w-full flex-1 overflow-hidden bg-white">
-                            {pdfUrl ? (
+                            {currentPdfUrl ? (
                                 <iframe
-                                    src={`${pdfUrl}#toolbar=1&navpanes=1&scrollbar=1&view=FitH`}
+                                    src={`${currentPdfUrl}#toolbar=1&navpanes=1&scrollbar=1&view=FitH`}
                                     className="h-full w-full"
                                     title="Voorstel PDF Volledig Scherm"
                                     style={{

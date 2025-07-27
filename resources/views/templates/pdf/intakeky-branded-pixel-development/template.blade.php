@@ -260,7 +260,7 @@
       @foreach ($diagrams as $diagram)
         <h3>{{ $diagram['title'] }}</h3>
         <p>{{ $diagram['subtitle'] }}</p>
-        <img class="diagram-image" src="{{ public_path($diagram['svg_path']) }}" alt="{{ $diagram['title'] }}">
+        <img class="diagram-image" src="{{ $diagram['svg_path'] }}" alt="{{ $diagram['title'] }}">
       @endforeach
     @endif
     <div class="signature-page-break">
