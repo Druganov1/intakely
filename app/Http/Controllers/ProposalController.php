@@ -150,12 +150,12 @@ class ProposalController extends Controller
         }
 
         // Get the file path
-        $filePath = Storage::disk('local')->path($intake->ai_pdf_path);
-
-        // Return the file as a download with cache-busting headers
-        return response()->download($filePath, 'intake-report-' . $intake->id . '.pdf', [
-            'Content-Type' => 'application/pdf',
-            'Content-Disposition' => 'inline; filename="intake-report-' . $intake->id . '.pdf"',
+        $content = Storage::disk('local')->get($intake->ai_pdf_path);
+        $mime = Storage::disk('local')->mimeType($intake->ai_pdf_path);
+        
+        return response($content, 200, [
+            'Content-Type' => $mime,
+            'Content-Disposition' => 'attachment; filename="intake-report-' . $intake->id . '.pdf"',
             'Cache-Control' => 'no-cache, no-store, must-revalidate, private',
             'Pragma' => 'no-cache',
             'Expires' => '0'
@@ -177,15 +177,17 @@ class ProposalController extends Controller
 
         // Check if the PDF exists
         if (!$intake->ai_pdf_path || !Storage::disk('local')->exists($intake->ai_pdf_path)) {
+            \Log::error('path: ' . $intake->ai_pdf_path);
+            \Log::error('exists: ' . Storage::disk('local')->exists($intake->ai_pdf_path));
             abort(404, 'PDF not found');
         }
 
         // Get the file path
-        $filePath = Storage::disk('local')->path($intake->ai_pdf_path);
+        $content = Storage::disk('local')->get($intake->ai_pdf_path);
+        $mime = Storage::disk('local')->mimeType($intake->ai_pdf_path);
         
-        // Return the file inline for viewing with cache-busting headers
-        return response()->file($filePath, [
-            'Content-Type' => 'application/pdf',
+        return response($content, 200, [
+            'Content-Type' => $mime,
             'Content-Disposition' => 'inline; filename="intake-report-' . $intake->id . '.pdf"',
             'Cache-Control' => 'no-cache, no-store, must-revalidate, private',
             'Pragma' => 'no-cache',

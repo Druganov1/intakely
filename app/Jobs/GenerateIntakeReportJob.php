@@ -282,6 +282,10 @@ class GenerateIntakeReportJob implements ShouldQueue
 
         $pdf->save('reports/' . $filename);
 
+       
+
+
+
         $updateData = [
             'ai_response' => $aiContent,
             'ai_processed_at' => now(),
