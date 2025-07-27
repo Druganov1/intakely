@@ -144,15 +144,5 @@ class RegenerateIntakeReportWithSignatureJob implements ShouldQueue
 
         // Save to the same path, replacing the existing file
         $pdf->save($pdfPath);
-        
-        // Ensure proper file permissions so web server can read the file
-        $filePath = Storage::disk('local')->path($pdfPath);
-        if (file_exists($filePath)) {
-            chmod($filePath, 0644); // rw-r--r--
-            \Log::info('Set file permissions for PDF with signature', [
-                'file_path' => $filePath,
-                'permissions' => substr(sprintf('%o', fileperms($filePath)), -4)
-            ]);
-        }
     }
 } 

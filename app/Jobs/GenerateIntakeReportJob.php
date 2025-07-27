@@ -282,17 +282,6 @@ class GenerateIntakeReportJob implements ShouldQueue
 
         $pdf->save('reports/' . $filename);
 
-        // Ensure proper file permissions so web server can read the file
-        $filePath = Storage::disk('local')->path('reports/' . $filename);
-        if (file_exists($filePath)) {
-            chmod($filePath, 0644); // rw-r--r--
-            \Log::info('Set file permissions for PDF', [
-                'file_path' => $filePath,
-                'permissions' => substr(sprintf('%o', fileperms($filePath)), -4)
-            ]);
-        }
-
-
         $updateData = [
             'ai_response' => $aiContent,
             'ai_processed_at' => now(),
