@@ -111,16 +111,37 @@ class ProposalController extends Controller
         $isCompleted = false;
         $error = null;
 
-        if ($intake->ai_pdf_path && Storage::disk('local')->exists($intake->ai_pdf_path)) {
-            // Get the file modification time
-            $filePath = Storage::disk('local')->path($intake->ai_pdf_path);
-            $fileModTime = filemtime($filePath);
+        if ($intake->ai_pdf_path) {
+            // Try multiple approaches to find the file
+            $possiblePaths = [
+                Storage::disk('local')->path($intake->ai_pdf_path),
+                storage_path('app/private') . '/' . $intake->ai_pdf_path,
+                base_path('storage/app/private') . '/' . $intake->ai_pdf_path,
+                '/app/storage/app/private/' . $intake->ai_pdf_path,
+            ];
             
-            // Check if the file was modified after the approval time
-            $approvalTime = strtotime($intake->client_accepted_at);
+            $filePath = null;
+            foreach ($possiblePaths as $path) {
+                if (file_exists($path)) {
+                    $filePath = $path;
+                    break;
+                }
+            }
             
-            if ($fileModTime > $approvalTime) {
-                $isCompleted = true;
+            // Also try the Storage facade approach
+            if (!$filePath && Storage::disk('local')->exists($intake->ai_pdf_path)) {
+                $filePath = Storage::disk('local')->path($intake->ai_pdf_path);
+            }
+            
+            if ($filePath) {
+                $fileModTime = filemtime($filePath);
+                
+                // Check if the file was modified after the approval time
+                $approvalTime = strtotime($intake->client_accepted_at);
+                
+                if ($fileModTime > $approvalTime) {
+                    $isCompleted = true;
+                }
             }
         }
 
@@ -144,14 +165,61 @@ class ProposalController extends Controller
             abort(403, 'Unauthorized access');
         }
 
+        // Debug storage paths
+        \Log::error('Storage debug info (download):', [
+            'storage_path()' => storage_path(),
+            'storage_path("app/private")' => storage_path('app/private'),
+            'base_path()' => base_path(),
+            'ai_pdf_path' => $intake->ai_pdf_path,
+            'full_path' => storage_path('app/private') . '/' . $intake->ai_pdf_path,
+            'disk_exists' => Storage::disk('local')->exists($intake->ai_pdf_path),
+            'disk_path' => Storage::disk('local')->path($intake->ai_pdf_path),
+            'file_exists' => file_exists(storage_path('app/private') . '/' . $intake->ai_pdf_path),
+        ]);
+
+        // Enhanced file existence check
+        $fileExists = false;
+        $actualPath = null;
+        
+        // Try multiple approaches to find the file
+        $possiblePaths = [
+            Storage::disk('local')->path($intake->ai_pdf_path),
+            storage_path('app/private') . '/' . $intake->ai_pdf_path,
+            base_path('storage/app/private') . '/' . $intake->ai_pdf_path,
+            '/app/storage/app/private/' . $intake->ai_pdf_path,
+        ];
+        
+        foreach ($possiblePaths as $path) {
+            if (file_exists($path)) {
+                $fileExists = true;
+                $actualPath = $path;
+                \Log::error('File found at: ' . $path);
+                break;
+            }
+        }
+        
+        // Also try the Storage facade approach
+        if (!$fileExists && Storage::disk('local')->exists($intake->ai_pdf_path)) {
+            $fileExists = true;
+            $actualPath = Storage::disk('local')->path($intake->ai_pdf_path);
+            \Log::error('File found via Storage facade at: ' . $actualPath);
+        }
+
         // Check if the PDF exists
-        if (!$intake->ai_pdf_path || !Storage::disk('local')->exists($intake->ai_pdf_path)) {
+        if (!$intake->ai_pdf_path || !$fileExists) {
+            \Log::error('PDF not found. Tried paths:', $possiblePaths);
             abort(404, 'PDF not found');
         }
 
-        // Get the file path
-        $content = Storage::disk('local')->get($intake->ai_pdf_path);
-        $mime = Storage::disk('local')->mimeType($intake->ai_pdf_path);
+        // Get the file content using the actual path
+        if ($actualPath) {
+            $content = file_get_contents($actualPath);
+            $mime = mime_content_type($actualPath);
+        } else {
+            // Fallback to Storage facade
+            $content = Storage::disk('local')->get($intake->ai_pdf_path);
+            $mime = Storage::disk('local')->mimeType($intake->ai_pdf_path);
+        }
         
         return response($content, 200, [
             'Content-Type' => $mime,
@@ -175,16 +243,61 @@ class ProposalController extends Controller
             abort(403, 'Unauthorized access');
         }
 
-        // Check if the PDF exists
-        // if (!$intake->ai_pdf_path || !Storage::disk('local')->exists($intake->ai_pdf_path)) {
-        //     \Log::error('path: ' . $intake->ai_pdf_path);
-        //     \Log::error('exists: ' . Storage::disk('local')->exists($intake->ai_pdf_path));
-        //     abort(404, 'PDF not found');
-        // }
+        // Debug storage paths
+        \Log::error('Storage debug info:', [
+            'storage_path()' => storage_path(),
+            'storage_path("app/private")' => storage_path('app/private'),
+            'base_path()' => base_path(),
+            'ai_pdf_path' => $intake->ai_pdf_path,
+            'full_path' => storage_path('app/private') . '/' . $intake->ai_pdf_path,
+            'disk_exists' => Storage::disk('local')->exists($intake->ai_pdf_path),
+            'disk_path' => Storage::disk('local')->path($intake->ai_pdf_path),
+            'file_exists' => file_exists(storage_path('app/private') . '/' . $intake->ai_pdf_path),
+        ]);
 
-        // Get the file path
-        $content = Storage::disk('local')->get($intake->ai_pdf_path);
-        $mime = Storage::disk('local')->mimeType($intake->ai_pdf_path);
+        // Enhanced file existence check
+        $fileExists = false;
+        $actualPath = null;
+        
+        // Try multiple approaches to find the file
+        $possiblePaths = [
+            Storage::disk('local')->path($intake->ai_pdf_path),
+            storage_path('app/private') . '/' . $intake->ai_pdf_path,
+            base_path('storage/app/private') . '/' . $intake->ai_pdf_path,
+            '/app/storage/app/private/' . $intake->ai_pdf_path,
+        ];
+        
+        foreach ($possiblePaths as $path) {
+            if (file_exists($path)) {
+                $fileExists = true;
+                $actualPath = $path;
+                \Log::error('File found at: ' . $path);
+                break;
+            }
+        }
+        
+        // Also try the Storage facade approach
+        if (!$fileExists && Storage::disk('local')->exists($intake->ai_pdf_path)) {
+            $fileExists = true;
+            $actualPath = Storage::disk('local')->path($intake->ai_pdf_path);
+            \Log::error('File found via Storage facade at: ' . $actualPath);
+        }
+
+        // Check if the PDF exists
+        if (!$intake->ai_pdf_path || !$fileExists) {
+            \Log::error('PDF not found. Tried paths:', $possiblePaths);
+            abort(404, 'PDF not found');
+        }
+
+        // Get the file content using the actual path
+        if ($actualPath) {
+            $content = file_get_contents($actualPath);
+            $mime = mime_content_type($actualPath);
+        } else {
+            // Fallback to Storage facade
+            $content = Storage::disk('local')->get($intake->ai_pdf_path);
+            $mime = Storage::disk('local')->mimeType($intake->ai_pdf_path);
+        }
         
         return response($content, 200, [
             'Content-Type' => $mime,
