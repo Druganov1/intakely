@@ -152,6 +152,11 @@ class ProposalController extends Controller
         // Get the file path
         $filePath = Storage::disk('local')->path($intake->ai_pdf_path);
 
+        // Check if file is readable
+        if (!is_readable($filePath)) {
+            abort(500, 'PDF file is not readable');
+        }
+
         // Return the file as a download with cache-busting headers
         return response()->download($filePath, 'intake-report-' . $intake->id . '.pdf', [
             'Content-Type' => 'application/pdf',
@@ -182,6 +187,11 @@ class ProposalController extends Controller
 
         // Get the file path
         $filePath = Storage::disk('local')->path($intake->ai_pdf_path);
+        
+        // Check if file is readable
+        if (!is_readable($filePath)) {
+            abort(500, 'PDF file is not readable');
+        }
         
         // Return the file inline for viewing with cache-busting headers
         return response()->file($filePath, [
