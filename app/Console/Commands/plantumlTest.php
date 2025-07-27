@@ -16,7 +16,7 @@ class plantumlTest extends Command
      *
      * @var string
      */
-    protected $signature = 'test:plantuml {--debug-storage}';
+    protected $signature = 'test:plantuml {--debug-storage} {--test-job}';
 
     /**
      * The console command description.
@@ -32,6 +32,11 @@ class plantumlTest extends Command
     {
         if ($this->option('debug-storage')) {
             $this->debugStorage();
+            return;
+        }
+        
+        if ($this->option('test-job')) {
+            $this->testJob();
             return;
         }
 
@@ -129,6 +134,39 @@ class plantumlTest extends Command
         if (is_dir(storage_path('app/private/reports'))) {
             $files = scandir(storage_path('app/private/reports'));
             $this->info('Files in reports directory: ' . implode(', ', array_filter($files, fn($f) => $f !== '.' && $f !== '..')));
+        }
+    }
+    
+    private function testJob()
+    {
+        $this->info('=== Testing Job Dispatch ===');
+        
+        // Get the first intake
+        $intake = Intake::first();
+        if (!$intake) {
+            $this->error('No intakes found');
+            return;
+        }
+        
+        $this->info("Testing job dispatch for intake ID: {$intake->id}");
+        
+        try {
+            // Dispatch the job
+            \App\Jobs\GenerateIntakeReportJob::dispatch($intake);
+            $this->info('✓ Job dispatched successfully');
+            
+            // Wait a moment and check if it was processed
+            sleep(5);
+            $intake->refresh();
+            
+            if ($intake->ai_processed_at) {
+                $this->info('✓ Job completed successfully');
+            } else {
+                $this->info('⚠ Job not completed yet (check logs)');
+            }
+            
+        } catch (\Exception $e) {
+            $this->error('✗ Job dispatch failed: ' . $e->getMessage());
         }
     }
 }

@@ -80,9 +80,14 @@ class GenerateIntakeReportJob implements ShouldQueue
     
     public function handle(): void
     {
-        $intakeData = $this->intake->toArray();
-        $locale = $intakeData['client_language'];
-        $this->intake->update(['ai_processed_at' => null]);
+        try {
+            \Log::info('Starting GenerateIntakeReportJob for intake ID: ' . $this->intake->id);
+            
+            $intakeData = $this->intake->toArray();
+            $locale = $intakeData['client_language'];
+            $this->intake->update(['ai_processed_at' => null]);
+            
+            \Log::info('Intake data prepared, locale: ' . $locale);
 
         $inject_before_data = "Make a full detailed functional project proposal based on the following data for the client and agency: ";
 
@@ -298,5 +303,22 @@ class GenerateIntakeReportJob implements ShouldQueue
         }
         
         $this->intake->update($updateData);
+        
+        \Log::info('GenerateIntakeReportJob completed successfully for intake ID: ' . $this->intake->id);
+        
+        } catch (\Exception $e) {
+            \Log::error('GenerateIntakeReportJob failed for intake ID: ' . $this->intake->id, [
+                'error' => $e->getMessage(),
+                'trace' => $e->getTraceAsString()
+            ]);
+            
+            // Update the intake to show it failed
+            $this->intake->update([
+                'ai_processed_at' => null,
+                'ai_response' => 'Job failed: ' . $e->getMessage()
+            ]);
+            
+            throw $e; // Re-throw to mark job as failed
+        }
     }
 }
