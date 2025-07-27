@@ -240,30 +240,41 @@ class GenerateIntakeReportJob implements ShouldQueue
         $random_uuid = Str::uuid();
         $filename = 'intake-report-' . $this->intake->id . '-' . $random_uuid . '.pdf';
 
-        $pdf = Pdf::view('templates.pdf.intakeky-branded-pixel-development.template', ['content' => $html, 'diagrams' => $diagrams, 'diagram_title' => $content['diagram_title']])
-            ->headerView('templates.pdf.intakeky-branded-pixel-development.header', ['title' => $content['title']])
-            ->footerView('templates.pdf.intakeky-branded-pixel-development.footer')
-            ->withBrowsershot(function (Browsershot $b) {
-                if (App::environment('production')) {
-                    // Production environment (using Coolify / Linux / ARM)
-                    $b->setChromePath('/root/.nix-profile/bin/chromium')
-                      ->noSandbox()
-                      ->waitUntilNetworkIdle()
-                      ->writeOptionsToFile();
-                } else {
-                    // Local Windows (or other dev environment)
-                    $b->noSandbox()
-                    ->waitUntilNetworkIdle()
-                    ->writeOptionsToFile();
-                    // Don't set Chrome path or write options to file
-                }
-                $console = $b->consoleMessages();
-                $failed = $b->failedRequests();
-                \Log::error('PDF console', $console);
-                \Log::error('PDF failed requests', $failed);
-            })
-            ->format('A4')
-            ->disk('local');
+        $pdf = Pdf::view('templates.pdf.intakeky-branded-pixel-development.template', [
+            'content' => $html,
+            'diagrams' => $diagrams,
+            'diagram_title' => $content['diagram_title'],
+        ])
+        ->headerView('templates.pdf.intakeky-branded-pixel-development.header', [
+            'title' => $content['title'],
+        ])
+        ->footerView('templates.pdf.intakeky-branded-pixel-development.footer')
+        ->withBrowsershot(function (Browsershot $b) {
+            // Common flags
+            $b->noSandbox();
+            $b->waitUntilNetworkIdle();
+            $b->writeOptionsToFile();
+        
+            if (App::environment('production')) {
+                $b->setChromePath('/root/.nix-profile/bin/chromium');
+            }
+        
+            // Debug helpers
+            $b->preventUnsuccessfulResponse()
+              ->timeout(300)                // PHP timeout in seconds
+              ->setOption('protocolTimeout', 300000); // Puppeteer timeout in ms
+        
+            // Trigger and capture diagnostics
+            $console = $b->consoleMessages();     // JS console logs
+            $failed = $b->failedRequests();      // HTTP asset failures
+        
+            \Log::error('📄 PDF console messages:', $console);
+            \Log::error('📄 PDF failed requests:', $failed);
+        
+            return $b;
+        })
+        ->format('A4')
+        ->disk('local');
 
         if (!Storage::disk('local')->exists('reports')) {
             Storage::disk('local')->makeDirectory('reports');
