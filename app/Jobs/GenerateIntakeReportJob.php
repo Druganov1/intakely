@@ -264,20 +264,7 @@ class GenerateIntakeReportJob implements ShouldQueue
             if (App::environment('production')) {
                 $b->setChromePath('/root/.nix-profile/bin/chromium');
             }
-        
-            // Debug helpers
-            $b->preventUnsuccessfulResponse()
-              ->timeout(300)                // PHP timeout in seconds
-              ->setOption('protocolTimeout', 300000); // Puppeteer timeout in ms
-        
-            // Trigger and capture diagnostics
-            $console = $b->consoleMessages();     // JS console logs
-            $failed = $b->failedRequests();      // HTTP asset failures
-        
-            \Log::error('📄 PDF console messages:', $console);
-            \Log::error('📄 PDF failed requests:', $failed);
-        
-            return $b;
+    
         })
         ->format('A4')
         ->disk('local');
