@@ -74,7 +74,7 @@ class ProposalController extends Controller
             RegenerateIntakeReportWithSignatureJob::dispatch(
                 $intake,
                 $signaturePath,
-                now()->toISOString()
+                now()
             );
 
             DB::commit();
