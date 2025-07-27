@@ -240,79 +240,40 @@ class GenerateIntakeReportJob implements ShouldQueue
         $random_uuid = Str::uuid();
         $filename = 'intake-report-' . $this->intake->id . '-' . $random_uuid . '.pdf';
 
-        // $pdf = Pdf::view('templates.pdf.intakeky-branded-pixel-development.template', ['content' => $html, 'diagrams' => $diagrams, 'diagram_title' => $content['diagram_title']])
-        //     ->headerView('templates.pdf.intakeky-branded-pixel-development.header', ['title' => $content['title']])
-        //     ->footerView('templates.pdf.intakeky-branded-pixel-development.footer')
-        //     ->withBrowsershot(function (Browsershot $b) {
-        //         if (App::environment('production')) {
-        //             // Production environment (using Coolify / Linux / ARM)
-        //             $b->setChromePath('/root/.nix-profile/bin/chromium')
-        //               ->noSandbox()
-        //               ->waitUntilNetworkIdle()
-        //               ->writeOptionsToFile();
-        //         } else {
-        //             // Local Windows (or other dev environment)
-        //             $b->noSandbox()
-        //             ->waitUntilNetworkIdle()
-        //             ->writeOptionsToFile();
-        //             // Don't set Chrome path or write options to file
-        //         }
-        //     })
-        //     ->format('A4')
-        //     ->disk('local');
+        $pdf = Pdf::view('templates.pdf.intakeky-branded-pixel-development.template', ['content' => $html, 'diagrams' => $diagrams, 'diagram_title' => $content['diagram_title']])
+            ->headerView('templates.pdf.intakeky-branded-pixel-development.header', ['title' => $content['title']])
+            ->footerView('templates.pdf.intakeky-branded-pixel-development.footer')
+            ->withBrowsershot(function (Browsershot $b) {
+                if (App::environment('production')) {
+                    // Production environment (using Coolify / Linux / ARM)
+                    $b->setChromePath('/root/.nix-profile/bin/chromium')
+                      ->noSandbox()
+                      ->waitUntilNetworkIdle()
+                      ->writeOptionsToFile();
+                } else {
+                    // Local Windows (or other dev environment)
+                    $b->noSandbox()
+                    ->waitUntilNetworkIdle()
+                    ->writeOptionsToFile();
+                    // Don't set Chrome path or write options to file
+                }
+                $console = $b->consoleMessages();
+                $failed = $b->failedRequests();
+                \Log::error('PDF console', $console);
+                \Log::error('PDF failed requests', $failed);
+            })
+            ->format('A4')
+            ->disk('local');
 
-        // if (!Storage::disk('local')->exists('reports')) {
-        //     Storage::disk('local')->makeDirectory('reports');
-        // }
-
-        // $pdf->save('reports/' . $filename);
-
-        $bodyHtml = View::make('templates.pdf.intakeky-branded-pixel-development.template', [
-            'content' => $html,
-            'diagrams' => $diagrams,
-            'diagram_title' => $content['diagram_title'],
-        ])->render();
-        
-        // Render the header
-        $headerHtml = View::make('templates.pdf.intakeky-branded-pixel-development.header', [
-            'title' => $content['title'],
-        ])->render();
-        
-        // Render the footer
-        $footerHtml = View::make('templates.pdf.intakeky-branded-pixel-development.footer')->render();
-        
-        // Ensure the 'reports' folder exists in the local disk
         if (!Storage::disk('local')->exists('reports')) {
             Storage::disk('local')->makeDirectory('reports');
         }
-        
-        // Full path to save the PDF
-        $pdfPath = Storage::disk('local')->path('reports/' . $filename);
-        
-        // Configure Browsershot
-        $browsershot = Browsershot::html($bodyHtml)
-            ->showBackground()
-            ->format('A4')
-            ->showBrowserHeaderAndFooter()
-            ->waitUntilNetworkIdle()
-            ->margins(10, 10, 10, 10)
-            ->headerHtml($headerHtml)
-            ->footerHtml($footerHtml);
-        
-        // Apply production or local environment config
-        if (App::environment('production')) {
-            $browsershot
-                ->setChromePath('/root/.nix-profile/bin/chromium')
-                ->noSandbox()
-                ->writeOptionsToFile();
-        } else {
-            $browsershot
-                ->noSandbox()
-                ->writeOptionsToFile();
-        }
-        
-        // Save the PDF to the specified path
-        $browsershot->savePdf($pdfPath);
+
+        $pdf->save('reports/' . $filename);
+
+       
+
+
 
         $updateData = [
             'ai_response' => $aiContent,
