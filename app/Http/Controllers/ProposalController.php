@@ -176,11 +176,11 @@ class ProposalController extends Controller
         }
 
         // Check if the PDF exists
-        if (!$intake->ai_pdf_path || !Storage::disk('local')->exists($intake->ai_pdf_path)) {
-            \Log::error('path: ' . $intake->ai_pdf_path);
-            \Log::error('exists: ' . Storage::disk('local')->exists($intake->ai_pdf_path));
-            abort(404, 'PDF not found');
-        }
+        // if (!$intake->ai_pdf_path || !Storage::disk('local')->exists($intake->ai_pdf_path)) {
+        //     \Log::error('path: ' . $intake->ai_pdf_path);
+        //     \Log::error('exists: ' . Storage::disk('local')->exists($intake->ai_pdf_path));
+        //     abort(404, 'PDF not found');
+        // }
 
         // Get the file path
         $content = Storage::disk('local')->get($intake->ai_pdf_path);
