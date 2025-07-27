@@ -28,6 +28,7 @@ class GenerateIntakeReportJob implements ShouldQueue
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     public $timeout = 600; // Increased timeout for Gemini
+    public $tries = 1; // Only try once to avoid confusion
 
     public function __construct(
         public Intake $intake,

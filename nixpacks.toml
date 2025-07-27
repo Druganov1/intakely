@@ -9,6 +9,7 @@ cmds = [
     "sudo chown -R www-data:www-data /app/storage",
     "sudo chmod -R 775 /app/storage",
     "chmod +x /assets/start.sh",
+    "sudo chown -R www-data:www-data /app/storage/app/private/reports",
     "..."
 ]
 
@@ -22,10 +23,11 @@ cmd = '/assets/start.sh'
 # Transform the nginx configuration
 node /assets/scripts/prestart.mjs /assets/nginx.template.conf /etc/nginx.conf
 
+# Ensure proper file ownership
+sudo chown -R www-data:www-data /app/storage/app/private/reports
 
 # Build assets
 npm run build
-
 
 # Start supervisor
 supervisord -c /etc/supervisord.conf -n
@@ -79,7 +81,7 @@ stderr_logfile=/var/log/worker-phpfpm.log
 "worker-laravel.conf" = '''
 [program:worker-laravel]
 process_name=%(program_name)s_%(process_num)02d
-command=bash -c 'exec php /app/artisan queue:work --sleep=3 --tries=3 --max-time=3600'
+command=bash -c 'exec php /app/artisan queue:work --sleep=3 --tries=1 --max-time=3600 --timeout=600'
 autostart=true
 autorestart=true
 stopasgroup=true
