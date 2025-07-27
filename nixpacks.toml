@@ -8,8 +8,9 @@ cmds = [
     "cp /assets/supervisord.conf /etc/supervisord.conf",
     "sudo chown -R www-data:www-data /app/storage",
     "sudo chmod -R 775 /app/storage",
-    "chmod +x /assets/start.sh",
+    "mkdir -p /app/storage/app/private/reports",
     "sudo chown -R www-data:www-data /app/storage/app/private/reports",
+    "chmod +x /assets/start.sh",
     "..."
 ]
 
@@ -23,7 +24,8 @@ cmd = '/assets/start.sh'
 # Transform the nginx configuration
 node /assets/scripts/prestart.mjs /assets/nginx.template.conf /etc/nginx.conf
 
-# Ensure proper file ownership
+# Ensure directories exist and proper file ownership
+mkdir -p /app/storage/app/private/reports
 sudo chown -R www-data:www-data /app/storage/app/private/reports
 
 # Build assets
