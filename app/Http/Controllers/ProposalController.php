@@ -145,13 +145,58 @@ class ProposalController extends Controller
         }
 
         // Check if the PDF exists
-        if (!$intake->ai_pdf_path || !Storage::disk('local')->exists($intake->ai_pdf_path)) {
-            abort(404, 'PDF not found');
+        if (!$intake->ai_pdf_path) {
+            \Log::error('PDF path is null for intake ID: ' . $intake->id);
+            abort(404, 'PDF path not found in database');
         }
 
-        // Get the file path
+        // Debug: Log the file path and check if it exists
         $filePath = Storage::disk('local')->path($intake->ai_pdf_path);
+        $exists = Storage::disk('local')->exists($intake->ai_pdf_path);
         
+        \Log::info('PDF Download Debug Info', [
+            'intake_id' => $intake->id,
+            'ai_pdf_path' => $intake->ai_pdf_path,
+            'full_file_path' => $filePath,
+            'file_exists' => $exists,
+            'storage_root' => Storage::disk('local')->path(''),
+            'environment' => app()->environment()
+        ]);
+
+        if (!$exists) {
+            // Check if the directory exists
+            $directory = dirname($intake->ai_pdf_path);
+            $dirExists = Storage::disk('local')->exists($directory);
+            
+            \Log::error('PDF file not found for download', [
+                'intake_id' => $intake->id,
+                'ai_pdf_path' => $intake->ai_pdf_path,
+                'full_file_path' => $filePath,
+                'directory_exists' => $dirExists,
+                'directory_path' => Storage::disk('local')->path($directory)
+            ]);
+            
+            // Try fallback locations
+            $fallbackPath = $this->findPdfFile($intake);
+            if ($fallbackPath) {
+                $filePath = $fallbackPath;
+            } else {
+                abort(404, 'PDF file not found on disk');
+            }
+        }
+
+        // Check if the file is actually readable
+        if (!is_readable($filePath)) {
+            \Log::error('PDF file not readable for download', [
+                'intake_id' => $intake->id,
+                'file_path' => $filePath,
+                'file_permissions' => fileperms($filePath),
+                'file_owner' => posix_getpwuid(fileowner($filePath))['name'] ?? 'unknown',
+                'current_user' => posix_getpwuid(posix_geteuid())['name'] ?? 'unknown'
+            ]);
+            abort(404, 'PDF file not readable');
+        }
+
         // Return the file as a download with cache-busting headers
         return response()->download($filePath, 'intake-report-' . $intake->id . '.pdf', [
             'Content-Type' => 'application/pdf',
@@ -160,6 +205,45 @@ class ProposalController extends Controller
             'Pragma' => 'no-cache',
             'Expires' => '0'
         ]);
+    }
+
+    /**
+     * Helper method to find the actual file location
+     */
+    private function findPdfFile($intake)
+    {
+        if (!$intake->ai_pdf_path) {
+            return null;
+        }
+
+        // Try the configured local disk path first
+        $filePath = Storage::disk('local')->path($intake->ai_pdf_path);
+        if (file_exists($filePath) && is_readable($filePath)) {
+            return $filePath;
+        }
+
+        // Fallback: Try different possible storage locations
+        $possiblePaths = [
+            storage_path('app/private/' . $intake->ai_pdf_path),
+            storage_path('app/public/' . $intake->ai_pdf_path),
+            storage_path('app/' . $intake->ai_pdf_path),
+            base_path('storage/app/private/' . $intake->ai_pdf_path),
+            base_path('storage/app/public/' . $intake->ai_pdf_path),
+            base_path('storage/app/' . $intake->ai_pdf_path),
+        ];
+
+        foreach ($possiblePaths as $path) {
+            if (file_exists($path) && is_readable($path)) {
+                \Log::info('Found PDF file at fallback location', [
+                    'intake_id' => $intake->id,
+                    'original_path' => $intake->ai_pdf_path,
+                    'fallback_path' => $path
+                ]);
+                return $path;
+            }
+        }
+
+        return null;
     }
 
     public function viewPdf(Request $request, Intake $intake)
@@ -176,12 +260,57 @@ class ProposalController extends Controller
         }
 
         // Check if the PDF exists
-        if (!$intake->ai_pdf_path || !Storage::disk('local')->exists($intake->ai_pdf_path)) {
-            abort(404, 'PDF not found');
+        if (!$intake->ai_pdf_path) {
+            \Log::error('PDF path is null for intake ID: ' . $intake->id);
+            abort(404, 'PDF path not found in database');
         }
 
-        // Get the file path
+        // Debug: Log the file path and check if it exists
         $filePath = Storage::disk('local')->path($intake->ai_pdf_path);
+        $exists = Storage::disk('local')->exists($intake->ai_pdf_path);
+        
+        \Log::info('PDF Debug Info', [
+            'intake_id' => $intake->id,
+            'ai_pdf_path' => $intake->ai_pdf_path,
+            'full_file_path' => $filePath,
+            'file_exists' => $exists,
+            'storage_root' => Storage::disk('local')->path(''),
+            'environment' => app()->environment()
+        ]);
+
+        if (!$exists) {
+            // Check if the directory exists
+            $directory = dirname($intake->ai_pdf_path);
+            $dirExists = Storage::disk('local')->exists($directory);
+            
+            \Log::error('PDF file not found', [
+                'intake_id' => $intake->id,
+                'ai_pdf_path' => $intake->ai_pdf_path,
+                'full_file_path' => $filePath,
+                'directory_exists' => $dirExists,
+                'directory_path' => Storage::disk('local')->path($directory)
+            ]);
+            
+            // Try fallback locations
+            $fallbackPath = $this->findPdfFile($intake);
+            if ($fallbackPath) {
+                $filePath = $fallbackPath;
+            } else {
+                abort(404, 'PDF file not found on disk');
+            }
+        }
+
+        // Check if the file is actually readable
+        if (!is_readable($filePath)) {
+            \Log::error('PDF file not readable', [
+                'intake_id' => $intake->id,
+                'file_path' => $filePath,
+                'file_permissions' => fileperms($filePath),
+                'file_owner' => posix_getpwuid(fileowner($filePath))['name'] ?? 'unknown',
+                'current_user' => posix_getpwuid(posix_geteuid())['name'] ?? 'unknown'
+            ]);
+            abort(404, 'PDF file not readable');
+        }
         
         // Return the file inline for viewing with cache-busting headers
         return response()->file($filePath, [

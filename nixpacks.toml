@@ -8,6 +8,7 @@ cmds = [
     "cp /assets/supervisord.conf /etc/supervisord.conf",
     "sudo chown -R www-data:www-data /app/storage",
     "sudo chmod -R 775 /app/storage",
+    "php artisan storage:ensure-directories",
     "chmod +x /assets/start.sh",
     "..."
 ]
